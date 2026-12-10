@@ -1,0 +1,16 @@
+# Environment variables — never commit credentials
+.env
+
+# Python artifacts
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Streamlit secrets
+.streamlit/secrets.toml
+
+# Virtual environments
+venv/
+.venv/
+env/
