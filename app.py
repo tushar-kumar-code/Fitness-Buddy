@@ -50,7 +50,7 @@ with st.sidebar:
 
     st.markdown("**Powered by**")
     st.code("ibm/granite-4-h-small", language=None)
-    st.caption("IBM watsonx.ai · us-south")
+    st.caption(f"IBM watsonx.ai · {watsonx_client.REGION}")
 
     st.divider()
 
@@ -311,7 +311,9 @@ st.caption("Your AI-powered fitness assistant — powered by IBM Granite")
 if not st.session_state.model_ok:
     st.error(
         f"⚠️ Could not connect to IBM Granite ({watsonx_client.MODEL_ID}). "
-        "Please verify the IBM API key, watsonx.ai project, and service association."
+        f"{st.session_state.model_error}\n\n"
+        "Verify WATSONX_API_KEY, WATSONX_PROJECT_ID, WATSONX_REGION, "
+        "WATSONX_API_URL, and the watsonx.ai service association."
     )
     st.stop()
 

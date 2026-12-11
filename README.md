@@ -93,9 +93,13 @@ Open `.env` in any text editor and fill in your credentials:
 ```
 WATSONX_API_KEY=your_ibm_cloud_api_key_here
 WATSONX_PROJECT_ID=your_watsonx_project_id_here
+WATSONX_REGION=us-south
+WATSONX_API_URL=https://us-south.ml.cloud.ibm.com
+WATSONX_MODEL_ID=ibm/granite-4-h-small
 ```
 
 > ⚠️ **Never commit `.env` to version control.** It is already listed in `.gitignore`.
+> The region, API URL, and model ID default to the values above if omitted.
 
 ### Step 6 — Run the app
 
@@ -160,6 +164,7 @@ Fitness Buddy/
 |---|---|
 | `WATSONX_API_KEY environment variable is not set` | Ensure `.env` exists and contains your API key |
 | `WATSONX_PROJECT_ID environment variable is not set` | Ensure `.env` contains your watsonx.ai Project ID |
+| `WATSONX_API_URL must be an HTTPS URL` | Set `WATSONX_API_URL=https://us-south.ml.cloud.ibm.com` |
 | `IAM token request failed (400)` | Your API key may be invalid or expired — regenerate it in IBM Cloud IAM |
 | `Chat API request failed (403)` | Ensure your project has Watson Machine Learning associated (Step 2 note above) |
 | `Chat API request failed (404)` | Verify `ibm/granite-4-h-small` is available in your region |

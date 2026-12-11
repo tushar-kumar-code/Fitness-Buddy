@@ -209,8 +209,30 @@ def test_network_failure_is_propagated(monkeypatch):
     ))
     monkeypatch.setattr(watsonx_client.requests, "post", post)
 
-    with pytest.raises(watsonx_client.requests.ConnectionError):
+    with pytest.raises(RuntimeError, match="network error \\(ConnectionError\\)"):
         watsonx_client.chat([{"role": "user", "content": "Hello."}])
+
+
+@pytest.mark.parametrize(
+    "iam_response",
+    [
+        pytest.param([], id="unexpected-root-type"),
+        pytest.param({"expires_in": 3600}, id="missing-access-token"),
+        pytest.param(
+            {"access_token": TEST_ACCESS_TOKEN, "expires_in": "one hour"},
+            id="invalid-expiration",
+        ),
+    ],
+)
+def test_iam_authentication_rejects_malformed_response(monkeypatch, iam_response):
+    _set_credentials(monkeypatch)
+    post = Mock(return_value=_http_response(json_data=iam_response))
+    monkeypatch.setattr(watsonx_client.requests, "post", post)
+
+    with pytest.raises(RuntimeError, match="Unexpected response structure"):
+        watsonx_client._get_iam_token()
+
+    assert watsonx_client._token_cache["access_token"] is None
 
 
 def test_missing_api_key_fails_before_network_request(monkeypatch):
@@ -235,3 +257,24 @@ def test_missing_project_id_fails_before_network_request(monkeypatch):
         watsonx_client.chat([{"role": "user", "content": "Hello."}])
 
     post.assert_not_called()
+
+
+def test_watsonx_configuration_reads_environment(monkeypatch):
+    import importlib
+
+    with monkeypatch.context() as config:
+        config.setenv("WATSONX_REGION", "eu-de")
+        config.setenv("WATSONX_API_URL", "https://eu-de.ml.cloud.ibm.com/")
+        config.setenv("WATSONX_MODEL_ID", "ibm/granite-test-model")
+        with patch("dotenv.load_dotenv"):
+            importlib.reload(watsonx_client)
+
+        assert watsonx_client.REGION == "eu-de"
+        assert watsonx_client.BASE_URL == "https://eu-de.ml.cloud.ibm.com"
+        assert watsonx_client.MODEL_ID == "ibm/granite-test-model"
+        assert watsonx_client.CHAT_ENDPOINT == (
+            "https://eu-de.ml.cloud.ibm.com/ml/v1/text/chat?version=2024-10-09"
+        )
+
+    with patch("dotenv.load_dotenv"):
+        importlib.reload(watsonx_client)

@@ -19,8 +19,12 @@ load_dotenv()
 # Constants
 # ---------------------------------------------------------------------------
 
-MODEL_ID = "ibm/granite-4-h-small"
-BASE_URL = "https://us-south.ml.cloud.ibm.com"
+REGION = os.environ.get("WATSONX_REGION", "us-south").strip()
+BASE_URL = os.environ.get(
+    "WATSONX_API_URL",
+    f"https://{REGION}.ml.cloud.ibm.com",
+).strip().rstrip("/")
+MODEL_ID = os.environ.get("WATSONX_MODEL_ID", "ibm/granite-4-h-small").strip()
 CHAT_ENDPOINT = f"{BASE_URL}/ml/v1/text/chat?version=2024-10-09"
 IAM_TOKEN_URL = "https://iam.cloud.ibm.com/identity/token"
 MAX_TOKENS = 1000
@@ -44,32 +48,55 @@ def _get_iam_token() -> str:
     if _token_cache["access_token"] and now < _token_cache["expires_at"] - 60:
         return _token_cache["access_token"]
 
-    api_key = os.environ.get("WATSONX_API_KEY")
+    api_key = os.environ.get("WATSONX_API_KEY", "").strip()
     if not api_key:
         raise EnvironmentError(
             "WATSONX_API_KEY environment variable is not set. "
             "Copy .env.example to .env and add your IBM Cloud API key."
         )
 
-    response = requests.post(
-        IAM_TOKEN_URL,
-        headers={"Content-Type": "application/x-www-form-urlencoded"},
-        data={
-            "grant_type": "urn:ibm:params:oauth:grant-type:apikey",
-            "apikey": api_key,
-        },
-        timeout=30,
-    )
+    try:
+        response = requests.post(
+            IAM_TOKEN_URL,
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            data={
+                "grant_type": "urn:ibm:params:oauth:grant-type:apikey",
+                "apikey": api_key,
+            },
+            timeout=30,
+        )
+    except requests.RequestException as exc:
+        raise RuntimeError(
+            f"IAM token request failed due to a network error "
+            f"({type(exc).__name__})."
+        ) from exc
 
     if response.status_code != 200:
         raise RuntimeError(
             f"IAM token request failed ({response.status_code})."
         )
 
-    data = response.json()
-    _token_cache["access_token"] = data["access_token"]
-    # expires_in is in seconds; default to 3600 if absent
-    _token_cache["expires_at"] = now + data.get("expires_in", 3600)
+    try:
+        data = response.json()
+    except ValueError as exc:
+        raise RuntimeError("Invalid JSON response from IAM token service.") from exc
+
+    if not isinstance(data, dict):
+        raise RuntimeError("Unexpected response structure from IAM token service.")
+
+    access_token = data.get("access_token")
+    expires_in = data.get("expires_in", 3600)
+    if (
+        not isinstance(access_token, str)
+        or not access_token
+        or isinstance(expires_in, bool)
+        or not isinstance(expires_in, (int, float))
+        or expires_in <= 0
+    ):
+        raise RuntimeError("Unexpected response structure from IAM token service.")
+
+    _token_cache["access_token"] = access_token
+    _token_cache["expires_at"] = now + expires_in
 
     return _token_cache["access_token"]
 
@@ -102,12 +129,19 @@ def chat(messages: list) -> str:
         EnvironmentError: If required environment variables are missing.
         RuntimeError: If the API returns an error response.
     """
-    project_id = os.environ.get("WATSONX_PROJECT_ID")
+    project_id = os.environ.get("WATSONX_PROJECT_ID", "").strip()
     if not project_id:
         raise EnvironmentError(
             "WATSONX_PROJECT_ID environment variable is not set. "
             "Copy .env.example to .env and add your watsonx.ai project ID."
         )
+
+    if not REGION:
+        raise EnvironmentError("WATSONX_REGION must not be empty.")
+    if not BASE_URL.startswith("https://"):
+        raise EnvironmentError("WATSONX_API_URL must be an HTTPS URL.")
+    if not MODEL_ID:
+        raise EnvironmentError("WATSONX_MODEL_ID must not be empty.")
 
     payload = {
         "model_id": MODEL_ID,
@@ -116,12 +150,18 @@ def chat(messages: list) -> str:
         "max_tokens": MAX_TOKENS,
     }
 
-    response = requests.post(
-        CHAT_ENDPOINT,
-        headers=_get_headers(),
-        json=payload,
-        timeout=60,
-    )
+    try:
+        response = requests.post(
+            CHAT_ENDPOINT,
+            headers=_get_headers(),
+            json=payload,
+            timeout=60,
+        )
+    except requests.RequestException as exc:
+        raise RuntimeError(
+            f"Chat API request failed due to a network error "
+            f"({type(exc).__name__})."
+        ) from exc
 
     if response.status_code != 200:
         raise RuntimeError(
