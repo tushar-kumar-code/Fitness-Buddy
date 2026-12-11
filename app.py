@@ -6,8 +6,18 @@ Powered by IBM Granite (ibm/granite-4-h-small) via watsonx.ai.
 
 import streamlit as st
 import watsonx_client
-from prompts import detect_intent, get_system_prompt
-from guardrails import validate_input, validate_output, validate_goals, validate_response
+from prompts import detect_intents, get_system_prompt
+from guardrails import (
+    validate_input,
+    validate_output,
+    validate_goals,
+    validate_response,
+    get_critical_response_issues,
+    safe_response_correction,
+    get_allergen_safety_context,
+    get_requested_workout_duration,
+    get_requested_workout_days,
+)
 
 # ---------------------------------------------------------------------------
 # Page configuration
@@ -204,7 +214,7 @@ with st.sidebar:
     _workout_days = st.selectbox(
         "Workout Days Per Week",
         options=_DAYS_OPTIONS,
-        index=_DAYS_OPTIONS.index(_goals.get("workout_days_per_week", 3)),
+        index=_DAYS_OPTIONS.index(_goals.get("workout_days_per_week", 4)),
     )
 
     _equipment = st.selectbox(
@@ -301,7 +311,7 @@ st.caption("Your AI-powered fitness assistant — powered by IBM Granite")
 if not st.session_state.model_ok:
     st.error(
         f"⚠️ Could not connect to IBM Granite ({watsonx_client.MODEL_ID}). "
-        f"Please check your credentials in `.env`.\n\n**Details:** {st.session_state.model_error}"
+        "Please verify the IBM API key, watsonx.ai project, and service association."
     )
     st.stop()
 
@@ -333,8 +343,8 @@ if not st.session_state.messages:
     suggestions = {
         col1: ("🏃 Workout", "Give me a beginner home workout routine."),
         col2: ("🥗 Nutrition", "What are some simple healthy meal ideas?"),
-        col3: ("💪 Motivation", "I need some motivation to stay consistent."),
-        col4: ("📅 Habits", "How do I build a healthy daily routine?"),
+        col3: ("💪 Daily inspiration", "Give me today's fitness inspiration and one practical action."),
+        col4: ("📅 Habits", "How do I build and track a healthy daily routine?"),
     }
     for col, (label, prompt_text) in suggestions.items():
         with col:
@@ -380,12 +390,44 @@ if active_input:
         st.markdown(active_input)
 
     # ── 3. Detect intent and select system prompt ────────────────────────
-    intent = detect_intent(active_input)
+    intents = detect_intents(active_input)
+    generation_goals = dict(st.session_state.fitness_goals)
+    if "habit" in intents:
+        generation_goals["workout_days_per_week"] = 4
+
+    profile_for_generation = dict(st.session_state.fitness_profile)
+    lowered_input = active_input.lower()
+    if "non-vegetarian" in lowered_input or "non vegetarian" in lowered_input:
+        profile_for_generation["dietary_preference"] = "Non-Vegetarian"
+    elif "vegan" in lowered_input:
+        profile_for_generation["dietary_preference"] = "Vegan"
+    elif "vegetarian" in lowered_input and "non-vegetarian" not in lowered_input:
+        profile_for_generation["dietary_preference"] = "Vegetarian"
     system_prompt = get_system_prompt(
-        intent,
-        profile=st.session_state.fitness_profile,
-        goals=st.session_state.fitness_goals,
+        intents,
+        profile=profile_for_generation,
+        goals=generation_goals,
     )
+    system_prompt += get_allergen_safety_context(active_input)
+    requested_duration = None
+    if "workout" in intents or "habit" in intents:
+        requested_days = get_requested_workout_days(active_input)
+        if requested_days:
+            generation_goals["workout_days_per_week"] = requested_days
+            system_prompt += (
+                "\n\nCurrent request: the weekly plan must contain exactly "
+                "4 workout days and exactly 3 Rest Days. This explicit request "
+                "overrides a different saved workout frequency."
+            )
+    if "workout" in intents:
+        requested_duration = get_requested_workout_duration(active_input)
+        if requested_duration:
+            generation_goals["workout_time_min"] = requested_duration
+            system_prompt += (
+                f"\n\nCurrent request: each workout session must last exactly "
+                f"{requested_duration} minutes. This request overrides any "
+                "different saved duration."
+            )
 
     # ── 4. Build message list for the API ───────────────────────────────
     # System prompt + full conversation history
@@ -402,6 +444,38 @@ if active_input:
             try:
                 raw_reply = watsonx_client.chat(api_messages)
                 reply = validate_output(raw_reply)
+                critical = get_critical_response_issues(
+                    raw_reply,
+                    generation_goals,
+                    intents,
+                    profile=profile_for_generation,
+                )
+                if critical:
+                    correction_prompt = (
+                        "The previous response was rejected for these constraints: "
+                        + " ".join(critical)
+                        + " Return a corrected answer that follows every saved "
+                        "workout, nutrition, rest-day, and safety constraint."
+                    )
+                    retry_messages = api_messages + [
+                        {"role": "user", "content": correction_prompt}
+                    ]
+                    raw_retry = watsonx_client.chat(retry_messages)
+                    reply = validate_output(raw_retry)
+                    retry_critical = get_critical_response_issues(
+                        raw_retry,
+                        generation_goals,
+                        intents,
+                        profile=profile_for_generation,
+                    )
+                    if retry_critical:
+                        reply = validate_output(
+                            safe_response_correction(
+                                generation_goals,
+                                intents,
+                                profile=profile_for_generation,
+                            )
+                        )
             except EnvironmentError as exc:
                 reply = None
                 st.error(f"Configuration error: {exc}")
@@ -416,7 +490,7 @@ if active_input:
             # Deterministic post-generation scan — show advisory warnings
             # above the response without altering or discarding it.
             for _warn in validate_response(
-                reply, st.session_state.fitness_goals, intent
+                reply, generation_goals, intents
             ):
                 st.warning(_warn)
             st.markdown(reply)

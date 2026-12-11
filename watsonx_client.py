@@ -63,7 +63,7 @@ def _get_iam_token() -> str:
 
     if response.status_code != 200:
         raise RuntimeError(
-            f"IAM token request failed ({response.status_code}): {response.text}"
+            f"IAM token request failed ({response.status_code})."
         )
 
     data = response.json()
@@ -125,17 +125,23 @@ def chat(messages: list) -> str:
 
     if response.status_code != 200:
         raise RuntimeError(
-            f"Chat API request failed ({response.status_code}): {response.text}"
+            f"Chat API request failed ({response.status_code})."
         )
 
-    data = response.json()
+    try:
+        data = response.json()
+    except ValueError as exc:
+        raise RuntimeError("Invalid JSON response from Chat API.") from exc
 
     try:
-        return data["choices"][0]["message"]["content"]
-    except (KeyError, IndexError) as exc:
-        raise RuntimeError(
-            f"Unexpected response structure from Chat API: {data}"
-        ) from exc
+        content = data["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise RuntimeError("Unexpected response structure from Chat API.") from exc
+
+    if not isinstance(content, str):
+        raise RuntimeError("Unexpected response structure from Chat API.")
+
+    return content
 
 
 # ---------------------------------------------------------------------------

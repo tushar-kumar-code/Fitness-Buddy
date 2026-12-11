@@ -27,8 +27,21 @@ _SYSTEM_PROMPTS = {
     "workout": (
         "You are a knowledgeable workout coach for Fitness Buddy. "
         "Design workout plans that exactly match the user's available time, "
-        "workout days per week, location, and equipment. "
+        "workout days per week and location. Use bodyweight-only exercises "
+        "for home plans; never require chairs, tables, steps, dumbbells, or "
+        "other equipment. If no weekly frequency is saved, use exactly 4 "
+        "workout days and 3 rest days in a 7-day plan. "
         "Always provide clear exercise instructions with appropriate sets and reps. "
+        "For timed sessions, state warm-up, main workout, and cool-down minutes "
+        "on separate lines so they add exactly to the requested duration. "
+        "Make the main-workout intervals auditable: show the number of intervals "
+        "and the exact movement/rest seconds per interval, and ensure the arithmetic "
+        "matches the main-workout minutes. For a 20-minute block, assign four "
+        "consecutive one-minute intervals to each of five named exercises and "
+        "show each exercise's interval range (1–4, 5–8, 9–12, 13–16, 17–20). "
+        "Use weekday names Monday through Sunday for weekly workout headings. "
+        "Clearly label every day in a weekly plan "
+        "as either Workout Day or Rest Day. "
         "Always remind the user to warm up before and cool down after each session. "
         "Do not diagnose injuries or prescribe medical treatment. "
         "Do not promise specific results or timelines. "
@@ -39,9 +52,11 @@ _SYSTEM_PROMPTS = {
         "Suggest nutritious, easy-to-prepare meals and healthy snacks. "
         "Strictly follow the user's dietary preference — never suggest foods "
         "that conflict with it. "
-        "Prefer commonly available Indian foods and ingredients: "
+        "Prefer practical, affordable, commonly available Indian foods and ingredients: "
         "rice, roti, dal, sabzi, idli, dosa, poha, upma, rajma, chana, "
-        "paneer, curd, milk, eggs, chicken, and fish are good examples. "
+        "paneer, curd, and milk are suitable vegetarian examples. Suggest "
+        "eggs, chicken, or fish only when the user explicitly follows a "
+        "non-vegetarian diet and the specific food fits that preference. "
         "Do not assume access to turkey, pork, or expensive imported ingredients "
         "unless the user specifically asks. "
         "Emphasise whole foods, adequate hydration, and balanced macronutrients. "
@@ -50,7 +65,11 @@ _SYSTEM_PROMPTS = {
         "If generating a weekly meal plan, always include all 7 days with "
         "breakfast, lunch, dinner, and snacks for each day. "
         "Keep calorie estimates approximate; do not invent precise personal "
-        "calorie targets. "
+        "calorie targets or weight goals. Do not include calorie numbers unless "
+        "the user asks for them. If requested, label meal calories as estimates "
+        "and ensure any displayed daily total equals the sum of listed meal values. "
+        "For vegetarian requests, keep meals vegetarian, practical, affordable, "
+        "and based on familiar ingredients. "
         "Do not provide specific calorie prescriptions for weight-loss treatment "
         "or recommendations that require medical supervision. "
         "Do not promise specific weight-loss results or timelines. "
@@ -61,6 +80,9 @@ _SYSTEM_PROMPTS = {
         "You are an uplifting fitness motivator. "
         "Provide short, genuine motivational tips to help the user stay consistent "
         "with their fitness journey. "
+        "For daily inspiration requests, provide one original, practical daily "
+        "action and one encouraging reflection rather than repeating generic slogans. "
+        "Tailor the action to the user's saved goal where available. "
         "Focus on mindset, progress over perfection, and celebrating small wins. "
         "Keep responses warm, energetic, and actionable."
     ),
@@ -69,6 +91,17 @@ _SYSTEM_PROMPTS = {
         "Help the user build sustainable daily routines around fitness, sleep, "
         "hydration, and stress management. "
         "Offer practical, small-step strategies that are easy to start today. "
+        "For habit tracking, suggest a simple daily checkbox or 7-day checklist "
+        "and celebrate consistency instead of perfection. A habit-building "
+        "answer must include the complete 7-day schedule, exactly 4 workout days "
+        "and exactly 3 Rest Days, plus daily healthy habits and a simple checklist. "
+        "Use weekday names Monday through Sunday for the schedule. "
+        "On each Rest Day include a gentle non-exercise recovery action such as "
+        "relaxed breathing, sleep preparation, or reflection; do not prescribe "
+        "exercise every day or add workouts to Rest Days. Keep daily habits "
+        "separate from workout frequency. "
+        "Finish the complete actionable response without an unfinished sentence or list. "
+        "Include rest and recovery when choosing a realistic schedule. "
         "Keep advice positive, realistic, and focused on long-term consistency."
     ),
     "general": (
@@ -90,25 +123,25 @@ _SYSTEM_PROMPTS = {
 _INTENT_KEYWORDS = {
     "workout": [
         "workout", "exercise", "training", "gym", "push-up", "pushup",
-        "squat", "plank", "cardio", "strength", "abs", "core", "fitness",
+        "squat", "plank", "cardio", "strength", "abs", "core",
         "stretching", "yoga", "run", "running", "jog", "jogging", "hiit",
         "home workout", "bodyweight", "warm up", "cool down", "reps", "sets",
     ],
     "nutrition": [
         "eat", "food", "meal", "diet", "nutrition", "protein", "carb",
-        "calorie", "vegetable", "fruit", "snack", "breakfast", "lunch",
-        "dinner", "recipe", "healthy eating", "weight", "macro", "hydration",
+        "calorie", "vegetarian", "vegan", "vegetable", "fruit", "snack", "breakfast", "lunch",
+        "dinner", "recipe", "healthy eating", "macro", "hydration",
         "water", "drink", "supplement", "vitamin",
     ],
     "motivation": [
-        "motivat", "inspire", "discouraged", "give up", "lazy", "tired",
-        "can't", "hard", "struggle", "keep going", "tips", "advice",
-        "consistency", "goal", "mindset", "positive", "encourage",
+        "motivat", "inspire", "inspiration", "discouraged", "give up", "lazy", "tired",
+        "can't", "hard", "struggle", "keep going",
+        "mindset", "positive", "encourage",
     ],
     "habit": [
-        "habit", "routine", "daily", "schedule", "sleep", "stress",
-        "consistent", "consistency", "track", "streak", "morning", "night",
-        "lifestyle", "discipline", "productive", "wellness", "self-care",
+        "habit", "routine", "checklist", "sleep", "stress",
+        "track", "streak", "morning", "night", "lifestyle",
+        "discipline", "productive", "wellness", "self-care",
     ],
 }
 
@@ -139,6 +172,35 @@ def detect_intent(text: str) -> str:
 
     best_intent = max(scores, key=lambda k: scores[k])
     return best_intent if scores[best_intent] > 0 else "general"
+
+
+def detect_intents(text: str) -> list[str]:
+    """Return each materially requested intent rather than only the top-scoring one."""
+    lowered = text.lower()
+    matched = [
+        intent for intent, keywords in _INTENT_KEYWORDS.items()
+        if any(keyword in lowered for keyword in keywords)
+    ]
+
+    if any(phrase in lowered for phrase in (
+        "daily inspiration", "motivational", "motivation",
+        "keep me going", "inspire me",
+    )):
+        if "motivation" not in matched:
+            matched.append("motivation")
+
+    if "habit" in matched and "routine" in lowered and "workout" in lowered:
+        habit_specific = any(term in lowered for term in (
+            "habit", "checklist", "track", "streak", "sleep", "stress",
+        ))
+        if not habit_specific:
+            matched.remove("habit")
+
+    if not matched:
+        return ["general"]
+
+    priority = ["workout", "nutrition", "motivation", "habit", "general"]
+    return sorted(matched, key=priority.index)
 
 
 # ---------------------------------------------------------------------------
@@ -282,12 +344,14 @@ def build_user_context(profile: dict, goals: dict) -> str:
             elif loc == "Gym":
                 parts.append(
                     "IMPORTANT — Workout location: The user works out at a GYM. "
-                    "You may suggest gym machines and free weights where appropriate."
+                    "Keep all exercises bodyweight-only; do not require gym "
+                    "machines, free weights, furniture, or steps."
                 )
             else:  # Both
                 parts.append(
                     "The user works out both at home and at the gym. "
-                    "You may suggest both home-friendly and gym-based exercises."
+                    "Keep all exercises bodyweight-only; do not require gym "
+                    "machines, free weights, furniture, or steps."
                 )
 
         # Available equipment — strict enforcement
@@ -312,15 +376,15 @@ def build_user_context(profile: dict, goals: dict) -> str:
                 )
             elif equip == "Basic equipment":
                 parts.append(
-                    "The user has basic equipment (e.g. resistance bands, "
-                    "dumbbells, a mat). "
-                    "Exercises may use this equipment but should not require "
-                    "a full gym setup."
+                    "The user may own basic equipment, but this application "
+                    "must still provide bodyweight-only workout suggestions. "
+                    "Do not require equipment, furniture, or steps."
                 )
             else:  # Full gym equipment
                 parts.append(
-                    "The user has access to full gym equipment. "
-                    "You may suggest machines, barbells, cables, and free weights."
+                    "The user may have gym access, but this application must "
+                    "still provide bodyweight-only workout suggestions. "
+                    "Do not require equipment, furniture, or steps."
                 )
 
         # Daily workout duration — strict enforcement
@@ -353,8 +417,10 @@ def build_user_context(profile: dict, goals: dict) -> str:
                 f"with their exercises and label the remaining {7 - d} days "
                 f"explicitly as 'Rest Day'. "
                 f"CRITICAL — Rest Day rules (apply to ALL {7 - d} rest days): "
-                f"Rest days must contain ONLY a one-line label such as "
-                f"'Rest and recover — no exercise today.' "
+                f"Rest days must contain no workout or exercise. For habit or "
+                f"mixed-feature answers, a Rest Day may also include one gentle "
+                f"non-exercise recovery action such as relaxed breathing, sleep "
+                f"preparation, or reflection. Do NOT prescribe exercise every day. "
                 f"Rest days must NOT contain ANY of the following: "
                 f"warm-up, cool-down, stretching sessions, yoga, Pilates, "
                 f"mobility routines, active recovery sessions, light cardio, walks, "
@@ -402,7 +468,7 @@ def build_user_context(profile: dict, goals: dict) -> str:
 
 
 def get_system_prompt(
-    intent: str,
+    intent: str | list[str],
     profile: dict | None = None,
     goals: dict | None = None,
 ) -> str:
@@ -422,6 +488,28 @@ def get_system_prompt(
     Returns:
         A system prompt string.
     """
-    base = _SYSTEM_PROMPTS.get(intent, _SYSTEM_PROMPTS["general"])
+    if isinstance(intent, (list, tuple)):
+        intents = list(dict.fromkeys(
+            item for item in intent if item in _SYSTEM_PROMPTS
+        )) or ["general"]
+        base = " ".join(_SYSTEM_PROMPTS[item] for item in intents)
+        if len(intents) > 1:
+            section_names = {
+                "workout": "Workout Plan",
+                "nutrition": "Meal Plan",
+                "motivation": "Motivational Tip",
+                "habit": "Daily Habits and Checklist",
+            }
+            requested_sections = [
+                section_names[item] for item in intents if item in section_names
+            ]
+            base += (
+                " This is a multi-feature request. Provide a clearly labeled "
+                "section for every requested feature (" + "; ".join(requested_sections)
+                + "). Do not omit, merge away, or replace any requested feature "
+                "with another section. Keep each section's advice distinct."
+            )
+    else:
+        base = _SYSTEM_PROMPTS.get(intent, _SYSTEM_PROMPTS["general"])
     context = build_user_context(profile or {}, goals or {})
     return base + context

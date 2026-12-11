@@ -116,6 +116,8 @@ The app opens automatically in your browser at `http://localhost:8501`.
    - 💪 **Motivation** — stay-consistent tips
    - 📅 **Habits** — daily routine guidance
 3. The assistant detects your intent and responds using the appropriate IBM Granite prompt.
+   Mixed workout and nutrition requests are handled with both relevant prompt contexts.
+   The app also provides a daily-inspiration quick start and a simple habit-tracking approach.
 4. Every response includes a health disclaimer.
 5. Use the **Clear chat** button in the sidebar to start a new conversation.
 
