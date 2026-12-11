@@ -80,12 +80,12 @@ pip install -r requirements.txt
 
 **Windows:**
 ```cmd
-copy .env.example .env
+if not exist .env copy .env.example .env
 ```
 
 **macOS / Linux:**
 ```bash
-cp .env.example .env
+if [ ! -f .env ]; then cp .env.example .env; fi
 ```
 
 Open `.env` in any text editor and fill in your credentials:
@@ -99,7 +99,9 @@ WATSONX_MODEL_ID=ibm/granite-4-h-small
 ```
 
 > ⚠️ **Never commit `.env` to version control.** It is already listed in `.gitignore`.
-> The region, API URL, and model ID default to the values above if omitted.
+> Keep an existing `.env` rather than copying over it; `.env.example` contains
+> placeholders only. The app loads `.env` from the project directory regardless
+> of the directory from which Streamlit is launched.
 
 ### Step 6 — Run the app
 

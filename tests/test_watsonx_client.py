@@ -278,3 +278,31 @@ def test_watsonx_configuration_reads_environment(monkeypatch):
 
     with patch("dotenv.load_dotenv"):
         importlib.reload(watsonx_client)
+
+
+def test_dotenv_loading_uses_project_file_and_preserves_process_values(
+    monkeypatch, tmp_path
+):
+    from dotenv.main import load_dotenv as real_load_dotenv
+
+    dotenv_file = tmp_path / ".env"
+    dotenv_file.write_text(
+        "WATSONX_API_KEY=file-api-key\n"
+        "WATSONX_PROJECT_ID=file-project-id\n"
+        "WATSONX_REGION=eu-de\n"
+        "WATSONX_API_URL=https://eu-de.ml.cloud.ibm.com\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(watsonx_client, "load_dotenv", real_load_dotenv)
+    monkeypatch.setenv("WATSONX_API_KEY", "process-api-key")
+    monkeypatch.setenv("WATSONX_PROJECT_ID", "")
+    monkeypatch.delenv("WATSONX_REGION", raising=False)
+    monkeypatch.delenv("WATSONX_API_URL", raising=False)
+    monkeypatch.delenv("WATSONX_MODEL_ID", raising=False)
+
+    watsonx_client._load_environment(dotenv_file)
+
+    assert os.environ["WATSONX_API_KEY"] == "process-api-key"
+    assert os.environ["WATSONX_PROJECT_ID"] == "file-project-id"
+    assert os.environ["WATSONX_REGION"] == "eu-de"
+    assert os.environ["WATSONX_API_URL"] == "https://eu-de.ml.cloud.ibm.com"

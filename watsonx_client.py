@@ -10,10 +10,31 @@ Handles:
 
 import os
 import time
+from pathlib import Path
+
 import requests
 from dotenv import load_dotenv
 
-load_dotenv()
+_DOTENV_PATH = Path(__file__).resolve().with_name(".env")
+_CONFIG_ENV_VARS = (
+    "WATSONX_API_KEY",
+    "WATSONX_PROJECT_ID",
+    "WATSONX_REGION",
+    "WATSONX_API_URL",
+    "WATSONX_MODEL_ID",
+)
+
+
+def _load_environment(dotenv_path: Path = _DOTENV_PATH) -> None:
+    """Load this project's .env without replacing non-empty process settings."""
+    for name in _CONFIG_ENV_VARS:
+        if not os.environ.get(name, "").strip():
+            os.environ.pop(name, None)
+
+    load_dotenv(dotenv_path=dotenv_path, override=False)
+
+
+_load_environment()
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -51,8 +72,8 @@ def _get_iam_token() -> str:
     api_key = os.environ.get("WATSONX_API_KEY", "").strip()
     if not api_key:
         raise EnvironmentError(
-            "WATSONX_API_KEY environment variable is not set. "
-            "Copy .env.example to .env and add your IBM Cloud API key."
+            "WATSONX_API_KEY is not set or is empty. Add your IBM Cloud API key "
+            f"to {_DOTENV_PATH} or set it in the process environment."
         )
 
     try:
@@ -132,8 +153,8 @@ def chat(messages: list) -> str:
     project_id = os.environ.get("WATSONX_PROJECT_ID", "").strip()
     if not project_id:
         raise EnvironmentError(
-            "WATSONX_PROJECT_ID environment variable is not set. "
-            "Copy .env.example to .env and add your watsonx.ai project ID."
+            "WATSONX_PROJECT_ID is not set or is empty. Add your watsonx.ai "
+            f"project ID to {_DOTENV_PATH} or set it in the process environment."
         )
 
     if not REGION:
