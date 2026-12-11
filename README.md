@@ -4,6 +4,10 @@ An AI-powered conversational fitness assistant built with IBM Granite and Stream
 
 Developed as part of the **IBM Edunet Foundation Internship — Problem Statement #13**.
 
+## Live Demo
+
+[Open Fitness Buddy](https://tushar-kumar-code-fitness-buddy-app-rsp8gf.streamlit.app/)
+
 ---
 
 ## Features
