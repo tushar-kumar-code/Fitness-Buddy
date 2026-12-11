@@ -289,33 +289,11 @@ with st.sidebar:
     )
 
 # ---------------------------------------------------------------------------
-# Model availability check (once per session)
-# ---------------------------------------------------------------------------
-
-if "model_ok" not in st.session_state:
-    st.session_state.model_ok = False
-    st.session_state.model_error = ""
-    try:
-        watsonx_client.check_model()
-        st.session_state.model_ok = True
-    except Exception as exc:
-        st.session_state.model_error = str(exc)
-
-# ---------------------------------------------------------------------------
 # Main header
 # ---------------------------------------------------------------------------
 
 st.title("🏋️ Fitness Buddy")
 st.caption("Your AI-powered fitness assistant — powered by IBM Granite")
-
-if not st.session_state.model_ok:
-    st.error(
-        f"⚠️ Could not connect to IBM Granite ({watsonx_client.MODEL_ID}). "
-        f"{st.session_state.model_error}\n\n"
-        "Verify WATSONX_API_KEY, WATSONX_PROJECT_ID, WATSONX_REGION, "
-        "WATSONX_API_URL, and the watsonx.ai service association."
-    )
-    st.stop()
 
 # ---------------------------------------------------------------------------
 # Session state: chat history

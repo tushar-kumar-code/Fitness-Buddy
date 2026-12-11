@@ -103,6 +103,12 @@ WATSONX_MODEL_ID=ibm/granite-4-h-small
 > placeholders only. The app loads `.env` from the project directory regardless
 > of the directory from which Streamlit is launched.
 
+For **Streamlit Community Cloud**, add the same settings to your app's
+**Settings → Secrets** using root-level TOML keys such as
+`WATSONX_API_KEY` and `WATSONX_PROJECT_ID`. Streamlit exposes root-level secrets
+as environment variables, which this app reads. Never commit your actual
+secrets.
+
 ### Step 6 — Run the app
 
 ```bash
@@ -115,7 +121,9 @@ The app opens automatically in your browser at `http://localhost:8501`.
 
 ## Usage
 
-1. The app verifies the IBM Granite model on startup. A green chat interface means the connection succeeded.
+1. The homepage loads without requiring IBM credentials. IBM Granite is contacted
+   only when you submit a chat request; configuration, network, or model errors
+   are then shown for that request.
 2. Type any fitness question in the chat box, or click one of the **quick-start buttons**:
    - 🏃 **Workout** — beginner home workout routine
    - 🥗 **Nutrition** — healthy meal ideas
@@ -164,8 +172,8 @@ Fitness Buddy/
 
 | Problem | Solution |
 |---|---|
-| `WATSONX_API_KEY environment variable is not set` | Ensure `.env` exists and contains your API key |
-| `WATSONX_PROJECT_ID environment variable is not set` | Ensure `.env` contains your watsonx.ai Project ID |
+| `WATSONX_API_KEY environment variable is not set` | Locally, ensure `.env` contains your API key; on Community Cloud, add it to app Secrets |
+| `WATSONX_PROJECT_ID environment variable is not set` | Locally, ensure `.env` contains your project ID; on Community Cloud, add it to app Secrets |
 | `WATSONX_API_URL must be an HTTPS URL` | Set `WATSONX_API_URL=https://us-south.ml.cloud.ibm.com` |
 | `IAM token request failed (400)` | Your API key may be invalid or expired — regenerate it in IBM Cloud IAM |
 | `Chat API request failed (403)` | Ensure your project has Watson Machine Learning associated (Step 2 note above) |
